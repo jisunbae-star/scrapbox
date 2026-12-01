@@ -7,8 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="스크랩함">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#17171c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" id="themeColor">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -16,6 +15,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
 <link rel="icon" href="favicon.png">
 <title>스크랩함</title>
+<script>(function(){var t='light';try{t=localStorage.getItem('scrap-theme')||'light'}catch(e){}if(t!=='system')document.documentElement.dataset.theme=t})()</script>
 <style>
 /*
 VOICE  차분하고 친절한 금융앱 톤. 짧은 문장, 존댓말.
@@ -376,12 +376,16 @@ function Demo(){
   };
 }
 
+function curTheme(){try{return localStorage.getItem('scrap-theme')||'light'}catch{return'light'}}
+function setTheme(t){try{localStorage.setItem('scrap-theme',t)}catch{}const r=document.documentElement;if(t==='system')delete r.dataset.theme;else r.dataset.theme=t;syncThemeColor()}
+function syncThemeColor(){const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);const m=document.getElementById('themeColor');if(m)m.content=dark?'#17171c':'#ffffff'}
+syncThemeColor();
 let store=null;
 const S={items:[],tab:'all',cat:null,sub:null,q:'',pane:'list',open:null,picks:[],pollT:null};
 
 // ---- 공통 ----
 function titleOf(it){
-  if(it.title)return it.title;
+  if(it.title&&!/^(instagram|threads|x|facebook)$/i.test(it.title.trim()))return it.title;
   const c=(it.caption||'').split('\n').map(s=>s.trim()).find(Boolean);
   if(c)return c.length>60?c.slice(0,58)+'…':c;
   if(it.url){const n=SRC[it.source];if(n&&it.source!=='link')return n+' 링크';try{return new URL(it.url).hostname.replace(/^www\./,'')+' 링크'}catch{}}
@@ -446,7 +450,7 @@ function renderList(){
     const im=thumbOf(it);
     const where=[it.category,it.subcategory].filter(Boolean).join(' · ');
     const meta=[where,srcName(it.source),ago(it.created_at)].filter(Boolean).map(esc).join(' · ');
-    const b=it.fetch_status==='pending'?'<span class="b blue">가져오는 중</span>':it.status==='done'?'<span class="b blue">해봤어요</span>':!(it.kind&&it.category)?'<span class="b">미분류</span>':'';
+    const b=it.fetch_status==='pending'?'<span class="b blue">가져오는 중</span>':it.fetch_status==='fail'&&!it.caption&&!(it.images||[]).length&&!it.memo?'<span class="b red">내용 못 가져옴</span>':it.status==='done'?'<span class="b blue">해봤어요</span>':!(it.kind&&it.category)?'<span class="b">미분류</span>':'';
     return`<button class="row" data-open="${esc(it.id)}"><div class="thumb">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:initial(it)}</div><div class="rt"><div class="rtitle">${esc(titleOf(it))}</div>${it.memo?`<div class="rmemo">${esc(it.memo)}</div>`:''}<div class="rmeta">${meta}</div>${b?`<div class="badges">${b}</div>`:''}</div></button>`;
   }).join('');
 }
@@ -491,7 +495,7 @@ function renderDetail(){
   if(it.summary)h+=`<div class="box"><h3>요약</h3><p>${esc(it.summary)}</p></div>`;
   if(it.howto)h+=`<div class="box"><h3>써먹기</h3><p>${esc(it.howto)}</p></div>`;
   if(it.caption)h+=`<div class="box"><h3>원문 글</h3><div class="cap" id="cap">${esc(it.caption)}</div><button class="more" data-act="cap">더보기</button></div>`;
-  else if(it.fetch_status==='fail')h+='<div class="box hint">원문 글을 가져오지 못했어요. 게시물이 지워졌거나 비공개일 수 있어요. 캡처를 붙여두면 내용이 남아요.</div>';
+  else if(it.fetch_status==='fail')h+=`<div class="box hint">원문 글을 가져오지 못했어요. 게시물이 지워졌거나 비공개일 수 있고, 인스타가 잠깐 막았을 수도 있어요. 메뉴(···)의 <b>내용 다시 가져오기</b>를 눌러보거나, 캡처를 붙여두면 내용이 남아요.${it.fetch_note?`<br><span style="font-size:12px">기록: ${esc(it.fetch_note)}</span>`:''}</div>`;
   h+=`<div class="box"><h3>메모</h3><textarea class="memo" id="memo" placeholder="어디에 써볼지 적어두세요">${esc(it.memo||'')}</textarea></div>`;
   h+=`<div class="acts">${safeUrl?`<a class="btn2" href="${esc(safeUrl)}" target="_blank" rel="noopener">${I.link}원본 열기</a>`:''}<button class="btn2" data-act="addimg">${I.img}캡처 추가</button></div>`;
   if(it.status==='done'){
@@ -640,6 +644,7 @@ document.addEventListener('click',async e=>{
       poll()}catch(err){toast(err.message||'저장하지 못했어요');t.disabled=false;t.textContent='저장하기'}
     return;
   }
+  if(d.themeSet){setTheme(d.themeSet);document.querySelectorAll('[data-theme-set]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.themeSet===d.themeSet));return}
   if(editClick(d))return;
   switch(d.act){
     case'add':addSheet();break;
@@ -661,7 +666,7 @@ document.addEventListener('click',async e=>{
     case'askdel':sheet('<h4>이 스크랩을 삭제할까요?</h4><p class="sub">붙여둔 이미지와 결과물도 함께 지워지고, 되돌릴 수 없어요.</p><button class="btn red" data-act="delGo">삭제하기</button><div style="height:8px"></div><button class="btn ghost" data-act="sheetClose">취소</button>');break;
     case'sheetClose':S.pending=null;closeSheet();break;
     case'delGo':{const id=S.open;closeSheet();try{await store.remove(id);S.items=S.items.filter(i=>i.id!==id);goBack();toast('삭제했어요')}catch(err){toast(err.message)}break}
-    case'settings':sheet('<h4>설정</h4><button class="opt" data-act="catEdit">분류 편집</button><div style="height:12px"></div><h4 style="font-size:17px">'+(store.demo?'데모':'연결')+'</h4>'+(store.demo?'<p class="sub">데모를 끝내고 첫 화면으로 돌아가요. 데모 스크랩은 이 기기에 남아요.</p><button class="btn ghost" data-act="logout">데모 나가기</button>':'<p class="sub">이 기기에서 연결을 해제하면 다시 비밀번호를 입력해야 해요. 스크랩은 지워지지 않아요.</p><button class="btn red" data-act="logout">연결 해제</button>')+'');break;
+    case'settings':sheet('<h4>설정</h4><h4 style="font-size:17px;margin-top:8px">화면 모드</h4><div class="qchips" style="margin-bottom:8px">'+[['light','라이트'],['dark','다크'],['system','폰 설정 따라가기']].map(([v,l])=>`<button class="chip" data-theme-set="${v}" aria-pressed="${curTheme()===v}">${l}</button>`).join('')+'</div><button class="opt" data-act="catEdit">분류 편집</button><div style="height:12px"></div><h4 style="font-size:17px">'+(store.demo?'데모':'연결')+'</h4>'+(store.demo?'<p class="sub">데모를 끝내고 첫 화면으로 돌아가요. 데모 스크랩은 이 기기에 남아요.</p><button class="btn ghost" data-act="logout">데모 나가기</button>':'<p class="sub">이 기기에서 연결을 해제하면 다시 비밀번호를 입력해야 해요. 스크랩은 지워지지 않아요.</p><button class="btn red" data-act="logout">연결 해제</button>')+'');break;
     case'logout':LS.del('scrap-cfg');LS.del('scrap-mode');location.reload();break;
   }
 });
