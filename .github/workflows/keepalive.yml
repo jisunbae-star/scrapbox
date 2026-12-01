@@ -1,0 +1,19 @@
+name: keep-alive
+on:
+  schedule:
+    - cron: "17 3 */3 * *"
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ping supabase
+        run: |
+          curl -s -o /dev/null -w "%{http_code}\n" -X POST "https://gdlkhlnptkbayovryvti.supabase.co/functions/v1/api?a=list" || true
+  stay-on:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: liskin/gh-workflow-keepalive@v1
